@@ -1,41 +1,28 @@
 # Submission packet — Night Watch (RUET CSE Fest 2K27, Byte City AI Hackathon)
 
-Fill the three links, then submit through the official form before
-10:00 PM on 10 December 2026. Keep the deployment online and unchanged
-until the evaluation window ends (14 December, per the rulebook).
+The deployed service, the repository and the code are ready. Submit
+through the official form before 10:00 PM on 10 December 2026. Keep
+the deployment online and unchanged until the finalists are announced
+(14 December, 10:00 PM, per the rulebook). No redeploys and no commits
+after 10:00 PM.
 
 ## 1. Public base URL (Render, free tier)
 
-1. Push this repo to GitHub (see §2).
-2. At <https://dashboard.render.com>, **New → Web Service → Build and
-   deploy from a Git repository** → pick this repo.
-3. Runtime: **Docker** (the included `Dockerfile` is used automatically).
-   Health check path: `/health`. Leave everything else default; Render
-   sets `$PORT` itself.
-4. Wait for "Live", open `<base-url>/health` — it must return
-   `{"status": "ok"}`.
-5. Do **not** redeploy or change the service after submitting.
+Deployed and verified: `GET /health` returns 200 `{"status": "ok"}`,
+and the Night 0 replay passes 7/7 against this URL.
 
-Base URL (no trailing slash, no path): `______________________________`
+Base URL (no trailing slash, no path): `https://night-watch-b278.onrender.com`
+
+Deployed commit (branch `main`, Auto-Deploy off):
+`e41b72a5e1dc8b3ac37f6a1ddcc0bddc486ead87`
 
 ## 2. GitHub repository
 
-Fastest path (GitHub CLI, one-time login):
-
-```bash
-cd ~/workspace/night-watch   # or wherever this folder lives
-gh auth login                 # browser flow, once
-gh repo create night-watch --public --source=. --remote=origin --push
-```
-
-Or create an empty repo on github.com and run:
-
-```bash
-git remote add origin https://github.com/<you>/night-watch.git
-git push -u origin master
-```
-
-Repository URL: `______________________________`
+Repository: `https://github.com/sadiqdoingsomething/night-watch`
+(branch `main`). It was created private during the build window and
+must be made **public between 10:00 PM and 10:05 PM** on 10 December
+2026 (repo Settings → Danger Zone → Change visibility → Public).
+Do not push any further commits after 10:00 PM.
 
 ## 3. Explanation video
 
@@ -49,11 +36,12 @@ Video URL: `______________________________`
 
 ## 4. Form fields (copy-paste)
 
-- **Team name:** `______________________________`
-- **Team ID / reference (from the registration email):** `__________`
-- **Team leader name + email:** `______________________________`
+- **Team name, Team ID / reference, and team leader details:** as in
+  the preliminary-round registration email (do not type them into
+  this file — the form is the only place they go).
 - **Base URL:** (from §1)
 - **GitHub repository:** (from §2)
+- **Deployed commit hash:** (from §1)
 - **Explanation video:** (from §3)
 - **Stack:** Python 3 standard library only; no third-party packages.
 - **AI tools used:** An AI coding assistant (Muse) was used to write and

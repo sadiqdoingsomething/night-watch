@@ -56,9 +56,13 @@ nightwatch/
 tests/
   test_parser.py          rule-wording unit tests
   test_parser2.py         more wordings (aggregates, negation, enums)
+  test_parser3.py         round-3 wordings (list colons, payee newness,
+                          outcome-first two-sentence rules, strict types)
   replay_night0.py        replays Night_Watch_Night_0.json, incl. its OOO wave
   test_engine.py          validation, duplicates, holds, verdicts, rush
   test_engine2.py         ordering edges, consequences, features
+  test_engine3.py         verdict-after-LEGIT, failed ruleset update,
+                          Dhaka hour, capacity boundaries, INTERNAL holds
 ```
 
 Run everything (starts a scratch server, runs all suites):
@@ -115,8 +119,9 @@ skipped completely, including from `facts`.
 **422 policy.** The expected answer to `SESSION_START` / `RULES_UPDATE`
 is always the ACK (§1.8: a 422 is never expected), so this service
 never returns 422: a rule whose text cannot be parsed is skipped
-(best-effort) and the rest of the ruleset still runs. Compilation
-failures are logged to stderr.
+(best-effort) and the rest of the ruleset still runs; a `RULES_UPDATE`
+whose every rule fails to parse leaves the previous ruleset in force
+(§1.8). Compilation failures are logged to stderr.
 
 ### Features (`features.py`)
 
