@@ -97,7 +97,6 @@ class Session:
         self.confirmed_fraud = set()
         self.hold_records = {}  # seq -> {account_id, amount, receiver, open}
         self.hold_counts = {}   # (date, hour) -> final HOLDs
-        self.verdict_seen = set()
         self.ended = False
 
 
@@ -267,7 +266,9 @@ class Engine:
             status = 200
         elif etype == "RULES_UPDATE":
             new_ruleset = compile_ruleset(event.get("rules"))
-            if new_ruleset is not None:
+            # SS1.8: a ruleset whose every rule fails to compile leaves
+            # the previous ruleset in force; a partial compile replaces.
+            if new_ruleset is not None and not new_ruleset.total_failure:
                 session.ruleset = new_ruleset
             body = _ack_body()
             status = 200
@@ -462,14 +463,13 @@ class Engine:
                     session.available[hold["receiver"]] = \
                         session.available.get(hold["receiver"], 0) + hold["amount"]
         # A FRAUD verdict on a TRANSFER confirms its payee as a
-        # fraudster, whatever was decided; a repeated verdict changes
-        # nothing more.
-        if ref not in session.verdict_seen:
-            session.verdict_seen.add(ref)
-            if verdict == "FRAUD" and ref_event.get("type") == "TRANSFER":
-                cp = (ref_event.get("counterparty") or {}).get("account_id")
-                if cp is not None:
-                    session.confirmed_fraud.add(cp)
+        # fraudster, whatever was decided (including a hold already
+        # resolved LEGIT, or a non-hold decision).  Set-addition makes
+        # a repeated FRAUD verdict a no-op, as SS10.4 requires.
+        if verdict == "FRAUD" and ref_event.get("type") == "TRANSFER":
+            cp = (ref_event.get("counterparty") or {}).get("account_id")
+            if cp is not None:
+                session.confirmed_fraud.add(cp)
 
 
 ENGINE = Engine()

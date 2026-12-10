@@ -9,9 +9,18 @@ from datetime import datetime, timezone
 
 try:
     from zoneinfo import ZoneInfo
-    DHAKA = ZoneInfo("Asia/Dhaka")
+    from datetime import timedelta as _td, datetime as _dt
+    _dhaka = ZoneInfo("Asia/Dhaka")
+    # Bangladesh time is fixed UTC+06:00 (no DST). If the system
+    # zoneinfo database is missing (slim containers), ZoneInfo may
+    # load with a wrong offset or fail; verify and fall back to a
+    # fixed +06:00 offset so txn.hour / calendar-day facts stay right.
+    if _dt(2026, 1, 1, tzinfo=_dhaka).utcoffset() != _td(hours=6):
+        raise ValueError("Asia/Dhaka offset is not +06:00")
+    DHAKA = _dhaka
 except Exception:  # pragma: no cover
-    DHAKA = timezone.utc
+    from datetime import timedelta
+    DHAKA = timezone(timedelta(hours=6))
 
 
 def parse_ts(s):

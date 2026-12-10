@@ -72,7 +72,12 @@ def eval_condition(cond, get_fact):
     if op == "eq":
         return _same_type_eq(fact, value)
     if op == "neq":
-        return not _same_type_eq(fact, value)
+        # SS1.4: a leaf is false when the fact is of a type the
+        # operator/value does not accept.  eq/neq compare values of
+        # the same JSON type, so a type mismatch makes neq false too
+        # (it is not "not eq" over a mismatched comparison).
+        return _category(fact) == _category(value) and \
+            not _same_type_eq(fact, value)
     if op in ("gt", "gte", "lt", "lte"):
         if _category(fact) != "number" or _category(value) != "number":
             return False
@@ -1208,11 +1213,11 @@ class ConditionParser:
         if m:
             return "is_missing", None, i + m.end()
         # contains_any
-        m = re.match(r"(?:contains|contain)\s+any\s+of\s+these(?:,?\s+ignoring\s+case)?\s*:?\s*", rest)
+        m = re.match(r"(?:contains|contain)\s+any\s+of\s*(?:these\s*)?(?:,?\s+ignoring\s+case)?\s*:?\s*", rest)
         if m:
             vals, end = self.parse_list_at(i + m.end(), fact)
             return "contains_any", vals, end
-        m = re.match(r"does\s+not\s+contain\s+any\s+of\s+these(?:,?\s+ignoring\s+case)?\s*:?\s*", rest)
+        m = re.match(r"does\s+not\s+contain\s+any\s+of\s*(?:these\s*)?(?:,?\s+ignoring\s+case)?\s*:?\s*", rest)
         if m:
             # Negated contains_any is expressed by the parser as a
             # not() wrapper; here we return a marker the caller turns
@@ -1220,12 +1225,13 @@ class ConditionParser:
             # "not_contains_any" and translate in try_fact_first.
             vals, end = self.parse_list_at(i + m.end(), fact)
             return "not_contains_any", vals, end
-        # in / not_in
-        m = re.match(r"(?:is\s+)?one\s+of\s+(?:these\s*)?:?\s*", rest)
+        # in / not_in.  The list opener may carry a colon directly
+        # ("is one of: ...") or the word "these", with or without one.
+        m = re.match(r"(?:is\s+)?one\s+of\s*(?:these\s*)?:?\s*", rest)
         if m:
             vals, end = self.parse_list_at(i + m.end(), fact)
             return "in", vals, end
-        m = re.match(r"(?:is\s+)?none\s+of\s+(?:these\s*)?:?\s*", rest)
+        m = re.match(r"(?:is\s+)?none\s+of\s*(?:these\s*)?:?\s*", rest)
         if m:
             vals, end = self.parse_list_at(i + m.end(), fact)
             return "not_in", vals, end
@@ -1332,6 +1338,57 @@ class ConditionParser:
             self.pos += m.end()
             return {"fact": "event.rail", "op": "eq",
                     "value": _RAILS[m.group(1)]}
+        # --- new / confirmed payee, incl. "transfer to ..." lead-ins -----
+        # counterparty.is_new / counterparty.confirmed_fraud said as
+        # "a transfer to a (new) payee ...", "the customer has never
+        # paid this payee before", "the payee has never been paid
+        # before", and their negations ("has paid before", "is not
+        # new").  A bare phrase means eq true (new) / eq false (not
+        # new); an explicit comparison ("equals false") wins for the
+        # positive forms.
+        _PAYEE_NEW_PATS = [
+            (r"(?:it is |this is |whether )?(?:a )?transfer to a new payee\b", True),
+            (r"(?:it is |this is |whether )?(?:a )?transfer to a payee (?:they|this customer|the customer) ha(?:s|ve) never paid before\b", True),
+            (r"(?:it is |this is |whether )?(?:a )?transfer to a payee (?:they|this customer|the customer) ha(?:s|ve) paid before\b", False),
+            (r"(?:it is |this is |whether )?(?:a )?transfer to a payee (?:who|that|whom) (?:has|have) never been paid before\b", True),
+            (r"(?:it is |this is |whether )?(?:a )?transfer to a payee (?:who|that|whom) (?:has|have) been paid before\b", False),
+            (r"(?:the )?payee is not new\b", False),
+            (r"(?:the )?payee is not a new payee\b", False),
+            (r"(?:the )?customer (?:has|have) never paid (?:this |the )?payee before\b", True),
+            (r"(?:the )?customer (?:has|have) paid (?:this |the )?payee before\b", False),
+            (r"(?:the )?payee (?:has|have) never been paid before\b", True),
+            (r"(?:the )?payee (?:has|have) been paid before\b", False),
+            (r"(?:it is |this is )?(?:the )?first time (?:the customer )?(?:has|have|had)? ?(?:ever )?paid (?:this |the )?payee\b", True),
+        ]
+        for _pat, _val in _PAYEE_NEW_PATS:
+            _m = re.match(_pat, rest)
+            if _m:
+                _j = self.pos + _m.end()
+                _cmp = self.parse_comparison_at(_j, "counterparty.is_new")
+                if _cmp is not None and _val is True:
+                    self.pos = _cmp[2]
+                    return {"fact": "counterparty.is_new",
+                            "op": _cmp[0], "value": _cmp[1]}
+                self.pos = _j
+                return {"fact": "counterparty.is_new", "op": "eq",
+                        "value": _val}
+        _PAYEE_FRAUD_PATS = [
+            r"(?:it is |this is |whether )?(?:a )?transfer to a confirmed fraudster\b",
+            r"(?:it is |this is |whether )?(?:a )?transfer to a payee (?:the analysts? have |who|that)? ?confirmed (?:as )?a fraudster\b",
+        ]
+        for _pat in _PAYEE_FRAUD_PATS:
+            _m = re.match(_pat, rest)
+            if _m:
+                _j = self.pos + _m.end()
+                _cmp = self.parse_comparison_at(
+                    _j, "counterparty.confirmed_fraud")
+                if _cmp is not None:
+                    self.pos = _cmp[2]
+                    return {"fact": "counterparty.confirmed_fraud",
+                            "op": _cmp[0], "value": _cmp[1]}
+                self.pos = _j
+                return {"fact": "counterparty.confirmed_fraud", "op": "eq",
+                        "value": True}
         # --- minutes-since: "<event> ... <comparison> ... ago" ---------------
         ago_spans = [
             (r"(?:the )?(?:customer )?(?:latest )?sim (?:was )?swapped\b",
@@ -1986,6 +2043,14 @@ def parse_rule_text(text):
         # outcome-first, condition in a following sentence without when/if
         cond_text = suffix.strip(" .,;")
         cond_text = re.sub(r"^(this happens|this is the case|it happens)\s+", "", cond_text)
+        # The suffix still carries the outcome's reason words
+        # ("as an account takeover", "for the analysts"): strip them
+        # (in either order, possibly repeated) so only the condition
+        # reaches the condition parser.
+        for _ in range(3):
+            cond_text = re.sub(
+                r"^(?:for the analysts\s*,?\s*|as (?:an? )?(?:account takeover|mule activity|social engineering scam|card testing|dormant reactivation)\s*,?\s*|with no fraud reason\s*,?\s*|and\s+)",
+                "", cond_text).strip(" .,;")
     if not cond_text:
         return None
 
@@ -2038,13 +2103,19 @@ class CompiledRule:
 
 
 class CompiledRuleset:
-    __slots__ = ("default_decision", "default_reason", "rules", "had_failure")
+    __slots__ = ("default_decision", "default_reason", "rules", "had_failure",
+                 "total_failure")
 
-    def __init__(self, default_decision, default_reason, rules, had_failure=False):
+    def __init__(self, default_decision, default_reason, rules,
+                 had_failure=False, total_failure=False):
         self.default_decision = default_decision
         self.default_reason = default_reason
         self.rules = rules  # sorted by (priority, id), enabled only
         self.had_failure = had_failure
+        # Every rule in the incoming ruleset failed to parse: per
+        # Rule Language SS1.8 a failed RULES_UPDATE leaves the previous
+        # ruleset in force (a SESSION_START keeps the parsed default).
+        self.total_failure = total_failure
 
     def sorted_enabled(self):
         return self.rules
@@ -2089,7 +2160,10 @@ def compile_ruleset(ruleset):
                 when, decision, reason, freeze, stop))
         compiled.sort(key=lambda x: (x.priority if isinstance(x.priority, int) else 0,
                                      str(x.id)))
-        return CompiledRuleset(d_dec, d_reason, compiled, had_failure=had_failure)
+        total_failure = bool(rules_in) and not compiled and had_failure
+        return CompiledRuleset(d_dec, d_reason, compiled,
+                               had_failure=had_failure,
+                               total_failure=total_failure)
     except Exception as exc:  # pragma: no cover - defensive
         print("compile_ruleset error: %r" % (exc,), file=sys.stderr)
         return None

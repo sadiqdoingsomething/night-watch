@@ -15,9 +15,11 @@ done
 echo "== parser unit tests =="
 python3 tests/test_parser.py
 python3 tests/test_parser2.py
+python3 tests/test_parser3.py
 echo "== Night 0 replay =="
 python3 tests/replay_night0.py "http://127.0.0.1:$PORT"
 echo "== engine tests =="
 python3 tests/test_engine.py "http://127.0.0.1:$PORT"
 python3 tests/test_engine2.py "http://127.0.0.1:$PORT"
+python3 tests/test_engine3.py "http://127.0.0.1:$PORT"
 echo "ALL TESTS PASSED"
