@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: night-watch
+    env: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: false
