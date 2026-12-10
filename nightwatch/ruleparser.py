@@ -1332,7 +1332,7 @@ class ConditionParser:
         rest = self.text[self.pos:]
         # --- "sent by/via/over RTGS" (rail said as a plain word) ------------
         m = re.match(
-            r"(?:it\s+)?(?:was\s+)?sent\s+(?:by|via|over|through)\s+(npsb|beftn|rtgs|internal)\b",
+            r"(?:(?:the\s+|this\s+)?(?:transfer|payment)\s+)?(?:it\s+)?(?:is\s+|was\s+|has\s+been\s+)?sent\s+(?:by|via|over|through)\s+(npsb|beftn|rtgs|internal)\b",
             rest)
         if m:
             self.pos += m.end()
@@ -1391,7 +1391,7 @@ class ConditionParser:
                         "value": True}
         # --- minutes-since: "<event> ... <comparison> ... ago" ---------------
         ago_spans = [
-            (r"(?:the )?(?:customer )?(?:latest )?sim (?:was )?swapped\b",
+            (r"(?:the )?(?:customer )?(?:latest )?sim (?:was |is |has been )?swapped\b",
              "f.mins_since_sim_swap"),
             (r"(?:the )?(?:customer )?(?:latest )?sim swap\b",
              "f.mins_since_sim_swap"),
